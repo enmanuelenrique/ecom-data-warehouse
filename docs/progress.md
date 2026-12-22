@@ -45,7 +45,7 @@ After user consent, Docker hello-world can validate runtime by pulling/running a
 When the environment is verified and screener approval confirmed, use the implementation plan. First ask Codex to read the docs, summarize understanding, inspect repository/environment, and propose the next smallest task. No application changes until permitted.
 
 ## Open items / blockers
-- [ ] Screener response and approval — explicitly NOT confirmed.
+- [x] Candidate confirmed screener approval of the proposed architecture.
 - [ ] Exact assignment receipt, deadline and final interview date/time.
 - [ ] TopTracker installed/started and actual remaining hours.
 - [ ] Marketing workbook received? Actual columns, sheets and quality issues unknown.
@@ -58,5 +58,10 @@ When the environment is verified and screener approval confirmed, use the implem
 | Date | Milestone / change | Tests or verification | Actual tracked time / remaining | Decisions, issues and next action |
 |---|---|---|---|---|
 | 2026-12-21 | ChatGPT project planning and local Codex handoff | No implementation tests | Unknown; candidate to record | Email sent; waiting on alignment, setup inspection and workbook |
+| 2026-12-22 | Architecture approval confirmed. Step 4 initialized the Python package with uv 0.14.0. | `uv --no-cache init --python 3.12 --no-python-downloads` and `uv --no-cache python pin 3.12 --no-python-downloads` succeeded. Verified Python 3.12, parsed TOML and ran main() directly from src. | Unknown | Next configure .gitignore. Workbook availability remains open. |
+| 2026-12-22 | Step 5 left .gitignore empty. Add rules as paths are introduced. | Verified .aws is an empty mount point and checked Git status. | Unknown | Add .venv/ when installing dependencies and protect secrets and private inputs before creating them. |
+| 2026-12-22 | Step 6 added .venv/ to .gitignore and generated uv.lock with `uv add duckdb "psycopg[binary]" faker openpyxl` and `uv add --dev pytest`. | `uv tree --locked` and `uv run --locked` verified Python 3.12.16, runtime imports and pytest 9.2.0. Git ignores .venv/. No application tests yet. | Unknown | Next configure PostgreSQL in Docker Compose. |
+| 2026-12-22 | Steps 7–8 configured PostgreSQL and DuckDB. Candidate confirmed psql and psycopg connectivity and initialized the warehouse. | `docker compose config --quiet` and `docker compose up -d --wait` succeeded. | Unknown | Connectivity tests require a running PostgreSQL service, .env and an existing DuckDB file. |
+| 2026-12-22 | Step 9 added tests/test_connectivity.py. | `uv run --locked --env-file .env pytest -q tests/test_connectivity.py` passed all 3 checks with local network access after the sandbox blocked PostgreSQL. Warehouse opened read-only. Persistence tested on a temporary file. | Unknown | Next automate setup and document commands. |
 
 Update this document as facts change. Communicate significant changes or blockers to screener through the candidate. Keep proposals separate from confirmed decisions; never mark an item done without evidence. Do not store credentials here.
