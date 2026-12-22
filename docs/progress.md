@@ -48,7 +48,7 @@ When the environment is verified and screener approval confirmed, use the implem
 - [x] Candidate confirmed screener approval of the proposed architecture.
 - [ ] Exact assignment receipt, deadline and final interview date/time.
 - [ ] TopTracker installed/started and actual remaining hours.
-- [ ] Marketing workbook received? Actual columns, sheets and quality issues unknown.
+- [x] Marketing workbook received and [profiled](marketing_data_profile.md). Keep it local pending permission to commit.
 - [ ] Codex authentication confirmed?
 - [ ] GitLab repo cloned/open in WSL? Git access and current working tree verified?
 - [ ] Docker Desktop WSL integration, Docker/Compose runtime, uv/Python 3.12, Make and Git versions verified?
@@ -65,5 +65,6 @@ When the environment is verified and screener approval confirmed, use the implem
 | 2026-12-22 | Step 9 added tests/test_connectivity.py. | `uv run --locked --env-file .env pytest -q tests/test_connectivity.py` passed all 3 checks with local network access after the sandbox blocked PostgreSQL. Warehouse opened read-only. Persistence tested on a temporary file. | Unknown | Next automate setup and document commands. |
 | 2026-12-22 | Steps 10.1–10.3 added the Makefile and README. | Ran `make help`, `make setup`, `make up`, `make status` and `make test`. All 3 tests passed before and after `make down` and `make up`. DuckDB checksum unchanged. | Unknown | Step 10.4 will verify setup from a clean environment before the infrastructure commit. |
 | 2026-12-22 | Step 10.4 verified a clean working copy with a separate Compose project on port 5433. | Ran make setup, up, status and test. All 3 tests passed on fresh setup, repeated setup and after container recreation. Lockfile unchanged. Removed temporary resources with docker compose down -v and deleted the temporary directory. Original service healthy on 5432. | Unknown | Same host and caches. Review and commit infrastructure documentation and Makefile. |
+| 2026-12-22 | Step 11.0.2 [marketing profile](marketing_data_profile.md). Agreed on company conversion via synthetic CUIT, controlled generator overlap, conflicting ID quarantine and a global customer bridge. Capture supplier and selling prices per order line. | Read-only openpyxl checks confirmed 3,500 rows and 28 conflicting lead IDs. | Unknown | Clarify checksum expectations and conversion denominator before ETL. Next review source DDL. |
 
 Update this document as facts change. Communicate significant changes or blockers to screener through the candidate. Keep proposals separate from confirmed decisions; never mark an item done without evidence. Do not store credentials here.
