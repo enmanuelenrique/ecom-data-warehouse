@@ -3,7 +3,10 @@
 
 # These targets represent actions rather than files to build.
 # Always execute them, even if a file or directory with the same name exists.
-.PHONY: help setup up down status test
+.PHONY: help setup up init-source down status test
+.PHONY: generate-b2b preview-changes generate-changes
+
+PYTHON := uv run --locked --env-file .env python
 
 # List available commands.
 # The '@' prefix suppresses command echoing for cleaner output.
@@ -11,6 +14,10 @@ help:
 	@echo "Available commands:"
 	@echo "  make setup   - Install dependencies and initialize DuckDB"
 	@echo "  make up      - Start PostgreSQL"
+	@echo "  make init-source - Initialize the PostgreSQL source schema"
+	@echo "  make generate-b2b - Populate an empty B2B source"
+	@echo "  make preview-changes - Simulate the change batch and roll back"
+	@echo "  make generate-changes - Commit changes after the initial warehouse load"
 	@echo "  make down    - Stop PostgreSQL"
 	@echo "  make status  - Display container status"
 	@echo "  make test    - Run automated tests"
@@ -29,6 +36,27 @@ setup:
 up:
 	docker compose up -d --wait
 
+# Read all scripts before sending any SQL. A read failure stops initialization.
+# Expand connection variables inside the container and roll back on SQL errors.
+init-source:
+	sql=$$(cat sql/source/*.sql) && printf '%s\n' "$$sql" | \
+	    docker compose exec -T postgres sh -c \
+	    'psql -X -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction -f -'
+
+# Each stage commits separately. Keep dependent stages in order even with make -j.
+generate-b2b:
+	$(PYTHON) generators/b2b.py --stage companies
+	$(PYTHON) generators/b2b.py --stage customers
+	$(PYTHON) generators/b2b.py --stage products
+	$(PYTHON) generators/b2b.py --stage orders
+
+preview-changes:
+	$(PYTHON) generators/b2b_changes.py
+
+# Preserve the baseline until the warehouse has captured it.
+generate-changes:
+	$(PYTHON) generators/b2b_changes.py --apply
+
 # Remove containers and networks while preserving database volumes.
 down:
 	docker compose down
@@ -38,6 +66,6 @@ status:
 	docker compose ps
 
 # Run all automatically discovered tests using the project environment.
-# Connectivity tests require PostgreSQL to be running and DuckDB initialized.
+# Run setup, up and init-source before the first test run.
 test:
 	uv run --locked --env-file .env pytest -v

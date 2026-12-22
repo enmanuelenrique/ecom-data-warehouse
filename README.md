@@ -84,13 +84,64 @@ make status
 
 Check that the PostgreSQL service reports `healthy`.
 
-### 4.5. Run automated tests
+### 4.5. Initialize the transactional source
+
+```bash
+make init-source
+```
+
+This applies the ordered scripts in [sql/source](sql/source/) in one transaction
+and creates the ten tables in the [B2B source model](docs/source_model.md).
+Rerunning preserves existing tables and data. Changes to existing definitions
+require separate migrations.
+
+### 4.6. Run automated tests
 
 ```bash
 make test
 ```
 
-### 4.6. Stop PostgreSQL
+### 4.7. Generate the B2B source
+
+Obtain the assessment workbook from the screener and place it at
+`data/Toptal Logs 2026 Marketing Leads.xlsx`. Keep it local. The company
+generator uses selected [marketing references](docs/marketing_data_profile.md)
+to link the two sources. Use the same workbook and default seed (42) throughout.
+
+Run once against empty source tables after `make init-source`.
+
+```bash
+make generate-b2b
+```
+
+| Stage | Default data |
+|---|---|
+| companies | 2,000 companies including 100 suppliers |
+| customers | 20,000 customers, 25,000 relationships and 5,000 platform users |
+| products | 1,000 products, 3,000 supplier offers and 50,000 catalog listings |
+| orders | 50,000 orders with 1–5 lines each, July 2025 through December 22, 2026 UTC |
+
+Each stage commits separately and refuses populated targets. If a stage fails,
+correct the cause and run that stage and each remaining stage in table order.
+For example, if products failed after customers succeeded, resume with
+
+```bash
+uv run --locked --env-file .env python generators/b2b.py --stage products
+uv run --locked --env-file .env python generators/b2b.py --stage orders
+```
+
+### 4.8. Preview incremental changes
+
+`make preview-changes` simulates one batch of new companies and orders,
+customer and company updates, product deactivations, price changes and
+cancellations. It rolls back business data. Identity sequences can advance.
+
+**Only after the initial warehouse load**, run `make generate-changes` to
+commit that batch to PostgreSQL. The generator skips the batch if all reserved
+company keys exist and stops on partial overlap. This check assumes those
+keys belong exclusively to the demonstration batch.
+
+### 4.9. Stop PostgreSQL
 
 ```bash
 make down
@@ -118,17 +169,26 @@ Compose publishes PostgreSQL on the local loopback interface (`127.0.0.1`).
 | `make help` | Display available commands (also the default for `make`) |
 | `make setup` | Install dependencies and initialize DuckDB |
 | `make up` | Start PostgreSQL |
+| `make init-source` | Create the PostgreSQL schema and tables |
+| `make generate-b2b` | Populate the empty source in four stages |
+| `make preview-changes` | Simulate source changes and roll back |
+| `make generate-changes` | Commit one source change batch after the initial warehouse load |
 | `make down` | Stop PostgreSQL and remove the container |
 | `make status` | Display container status |
 | `make test` | Execute automated tests |
 
 ## 7. Automated Testing
 
-Run `make setup` and `make up` before testing. The pytest suite checks:
+Run `make setup`, `make up` and `make init-source` before testing. The pytest suite checks
 
 - PostgreSQL authentication and the active database and user.
 - Read-only access to the configured DuckDB warehouse.
 - Persistence across connections using a separate temporary DuckDB file.
+- Rejection of duplicate company CUITs and zero order quantities.
+- Preservation of both order prices when current prices change.
+
+Source tests roll back their transactions. PostgreSQL identity sequences can
+still advance. Use a local development database.
 
 Run the complete suite with `make test`. To run only the connectivity tests:
 
