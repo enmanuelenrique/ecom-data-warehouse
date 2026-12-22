@@ -17,7 +17,7 @@ help:
 	@echo "  make init-source - Initialize the PostgreSQL source schema"
 	@echo "  make init-warehouse - Initialize DuckDB schemas and tables"
 	@echo "  make generate-b2b - Populate an empty B2B source"
-	@echo "  make load-b2b - Load company history into DuckDB"
+	@echo "  make load-b2b - Load B2B dimensions and facts and reconcile sales"
 	@echo "  make preview-changes - Simulate the change batch and roll back"
 	@echo "  make generate-changes - Commit changes after the initial warehouse load"
 	@echo "  make down    - Stop PostgreSQL"

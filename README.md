@@ -136,10 +136,14 @@ uv run --locked --env-file .env python generators/b2b.py --stage products
 uv run --locked --env-file .env python generators/b2b.py --stage orders
 ```
 
-### 4.8. Load company history
+### 4.8. Load the B2B warehouse
 
-Run `make load-b2b` after generation. Currently this loads only companies.
-Keep the change batch unapplied until all baseline facts and dimensions are loaded.
+Run `make load-b2b` after generation. The loader reads a repeatable-read
+PostgreSQL snapshot in batches of 5,000. It loads the eight reference countries,
+company history, Type 1 customers, products and suppliers, then order headers
+and sales lines. Each entity commits separately with its checkpoint. On failure,
+rerun the same command to resume. The latest raw and staged batches replace
+the previous extracts. Warehouse targets retain earlier loads.
 
 The first run extracts companies through the PostgreSQL clock cutoff. Subsequent
 runs start five minutes before the previous successful cutoff. This handles
@@ -153,6 +157,19 @@ A changed company closes its current version and starts another at updated_at.
 The first known version also starts at updated_at. Earlier history is unknown.
 The updated count represents changed companies, and rows_written counts new
 versions, excluding the physical updates that close prior versions.
+
+Orders use the company version effective at purchase. For orders predating the
+first snapshot, the earliest known version is an approximation. Sales lines
+capture both unit prices. Join fact_orders by order_id for status and destination.
+Header changes also trigger line extraction. Supplier changes include updates
+to the parent company.
+
+The final step compares eligible line count, units, gross sales and supplier
+revenue for confirmed, shipped and delivered orders. It scans both complete
+datasets and fails on a mismatch. Earlier stage commits remain durable.
+Missing references are quarantined. After correcting the dependency, explicitly
+advance the dependent source row's updated_at and rerun the load. Automatic
+retry of quarantined rows is pending.
 
 ### 4.9. Preview incremental changes
 
@@ -196,7 +213,7 @@ Compose publishes PostgreSQL on the local loopback interface (`127.0.0.1`).
 | `make init-source` | Create the PostgreSQL schema and tables |
 | `make init-warehouse` | Initialize DuckDB schemas and tables |
 | `make generate-b2b` | Populate the empty source in four stages |
-| `make load-b2b` | Load company history incrementally |
+| `make load-b2b` | Load B2B dimensions and facts and reconcile sales |
 | `make preview-changes` | Simulate source changes and roll back |
 | `make generate-changes` | Commit one source change batch after the initial warehouse load |
 | `make down` | Stop PostgreSQL and remove the container |
