@@ -182,7 +182,37 @@ commit that batch to PostgreSQL. The generator skips the batch if all reserved
 company keys exist and stops on partial overlap. This check assumes those
 keys belong exclusively to the demonstration batch.
 
-### 4.10. Stop PostgreSQL
+### 4.10. Demonstrate failure and recovery
+
+Start with the initial load from section 4.8. Apply the one-time change batch
+only if it has not already been committed. Run these commands separately.
+
+```bash
+make generate-changes
+make load-b2b FAIL_AFTER=companies
+```
+
+The second command deliberately exits with an error after countries and
+companies succeed. Inspect the latest run in DuckDB before restarting.
+
+```sql
+SELECT r.status AS run_status, r.error_type, s.step_name, s.status AS step_status,
+       s.inserted, s.updated, s.unchanged, s.marker
+FROM audit.runs r JOIN audit.steps s USING (run_id)
+WHERE r.run_id = (SELECT run_id FROM audit.runs WHERE pipeline = 'b2b'
+                  ORDER BY started_at DESC LIMIT 1)
+ORDER BY s.started_at;
+```
+
+Run `make load-b2b` once to recover and again to verify zero business writes.
+The company checkpoint survives. Later entities use their earlier checkpoints.
+Overlap can cause rereads. Identical versions are counted as unchanged.
+Compare eligible totals printed on both successful runs. The flag simulates
+an exception between steps. A hard process kill can leave running audit rows.
+Repeating the demo on an already changed source exercises the failure path
+without creating a new change batch.
+
+### 4.11. Stop PostgreSQL
 
 ```bash
 make down

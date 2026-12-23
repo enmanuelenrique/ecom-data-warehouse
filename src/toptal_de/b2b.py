@@ -1,5 +1,6 @@
 """Incremental PostgreSQL to DuckDB loads."""
 
+import argparse
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -189,7 +190,15 @@ def reconcile_sales(conn, source, run_id):
     return dict(zip(("lines", "units", "gross_sales", "supplier_revenue"), actual))
 
 
+class SimulatedFailure(RuntimeError):
+    """Intentional stop between committed steps for the recovery demo."""
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fail-after", choices=["companies"],
+                        help="Stop after the company commit to demonstrate recovery")
+    args = parser.parse_args()
     with warehouse_connection() as conn, source_connection() as source:
         initialize(conn)
         with audit.run(conn, "b2b") as run_id:
@@ -198,6 +207,9 @@ def main():
             print("countries", load_countries(conn, run_id))
             print("companies", load_companies(conn, run_id, upper,
                                  lambda start, end: extract_companies(source, start, end)))
+            # Raise outside audit.step so company history and its checkpoint survive.
+            if args.fail_after == "companies":
+                raise SimulatedFailure("Stopped after the companies commit")
             for entity in SOURCES:
                 print(entity, load_entity(conn, source, run_id, entity, upper))
             print("reconciled", reconcile_sales(conn, source, run_id))

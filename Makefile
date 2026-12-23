@@ -56,8 +56,9 @@ generate-b2b:
 	$(PYTHON) generators/b2b.py --stage products
 	$(PYTHON) generators/b2b.py --stage orders
 
+# FAIL_AFTER=companies deliberately stops the run after the company commit.
 load-b2b:
-	$(PYTHON) -m toptal_de.b2b
+	$(PYTHON) -m toptal_de.b2b $${FAIL_AFTER:+--fail-after "$$FAIL_AFTER"}
 
 preview-changes:
 	$(PYTHON) generators/b2b_changes.py
