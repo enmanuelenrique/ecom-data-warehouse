@@ -212,7 +212,76 @@ an exception between steps. A hard process kill can leave running audit rows.
 Repeating the demo on an already changed source exercises the failure path
 without creating a new change batch.
 
-### 4.11. Stop PostgreSQL
+### 4.11. Generate and load weblogs
+
+Keep PostgreSQL running. Generate platform users and run `make load-b2b` first.
+The generator selects active usernames from active companies in a stable order.
+The loader reads all usernames to resolve historical events.
+
+```bash
+make generate-weblogs RECORDS=500000 SEED=42
+make load-weblogs BATCH_SIZE=25000
+make load-weblogs
+```
+
+The generator writes two immutable UTF-8 files under `data/weblogs/` and refuses
+to overwrite them. For another dataset, pass the same fresh `WEBLOG_DIR` to
+both targets. All files loaded into one warehouse share the event key space.
+To demonstrate incremental arrival, run the following commands **instead of**
+the first `make load-weblogs` on a fresh warehouse.
+
+```bash
+uv run --locked --env-file .env python -m toptal_de.weblogs data/weblogs/001_initial.log
+uv run --locked --env-file .env python -m toptal_de.weblogs data/weblogs/002_incremental.log
+```
+
+**Event rules.** The [SQL parser](sql/transformations/weblogs.sql) reads Apache
+combined lines, converts timestamps with offsets to UTC and resolves the company
+version at event time using the same earliest-version fallback as orders.
+Anonymous requests (`-`) have null username and company key. Filter on
+`username IS NOT NULL` for authenticated reports. The username mapping assumes
+stable account ownership. The device classifier checks bots first, then tablets,
+mobile clients, other Android tablets and desktops. Unrecognized agents remain
+in an unknown category.
+
+The synthetic networks 10.10.0.0/16 through 10.80.0.0/16 use second octets
+10, 20, 30, 40, 50, 60, 70 and 80 for AR, BR, US, CL, UY, MX, CO and PY
+respectively. This maps request geography independently of company location.
+A production deployment would need maintained IP geolocation data.
+
+**Recovery and quality.** Each batch commits facts, rejects, metrics and its
+last line number together. The checkpoint key is the file SHA-256 digest.
+Rerun the load after interruption. File arrival drives ingestion, so November
+events arriving with December traffic are retained. The fact key hashes the
+full line without its line ending. Identical requests within one second can
+collapse. An upstream request ID would remove this ambiguity.
+
+Malformed lines, invalid dates, unmapped IPs and unresolved identities go to
+quarantine with original line, file digest, filename, line number and reason.
+Unresolved identities are flagged for retry. Replaying a completed file skips
+them. After correcting the mapping, submit affected lines as a separate repair
+file with a distinct digest and review the original quarantine entries manually.
+
+**Local benchmark.** With 4,734 eligible usernames, seed 42 and 25,000-line
+batches, generation took 2.862 s, loading both files took 7.800 s and replay
+took 0.321 s. The temporary warehouse contained company history before loading.
+
+| Outcome | Lines |
+|---|---:|
+| Authenticated facts | 457,500 |
+| Anonymous facts | 25,000 |
+| Duplicate valid lines | 10,000 |
+| Malformed lines | 5,000 |
+| Invalid timestamps | 2,500 |
+| Total input | 500,000 |
+
+The 482,500 unique facts include 15,000 late events. Replay added no facts.
+Fingerprinting still reads file bytes, and resuming skips committed lines
+sequentially. At larger volumes, use immutable object manifests with byte
+offsets, partitioned columnar storage and coordinated parallel ingestion to
+address file scanning, deduplication and single-writer limits.
+
+### 4.12. Stop PostgreSQL
 
 ```bash
 make down
@@ -246,6 +315,8 @@ Compose publishes PostgreSQL on the local loopback interface (`127.0.0.1`).
 | `make load-b2b` | Load B2B dimensions and facts and reconcile sales |
 | `make preview-changes` | Simulate source changes and roll back |
 | `make generate-changes` | Commit one source change batch after the initial warehouse load |
+| `make generate-weblogs` | Generate two Apache combined log arrivals |
+| `make load-weblogs` | Load or resume all log files in WEBLOG_DIR |
 | `make down` | Stop PostgreSQL and remove the container |
 | `make status` | Display container status |
 | `make test` | Execute automated tests |
@@ -260,6 +331,7 @@ Run `make setup`, `make up` and `make init-source` before testing. The pytest su
 - Rejection of duplicate company CUITs and zero order quantities.
 - Preservation of both order prices when current prices change.
 - Atomic step rollback, checkpoint persistence and retry in a temporary DuckDB file.
+- Weblog classification, quarantine lineage, cross-file duplicates, late events and batch recovery.
 
 Source tests roll back their transactions. PostgreSQL identity sequences can
 still advance. Use a local development database.

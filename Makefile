@@ -5,8 +5,13 @@
 # Always execute them, even if a file or directory with the same name exists.
 .PHONY: help setup up init-source init-warehouse down status test
 .PHONY: generate-b2b preview-changes generate-changes load-b2b
+.PHONY: generate-weblogs load-weblogs
 
 PYTHON := uv run --locked --env-file .env python
+WEBLOG_DIR ?= data/weblogs
+RECORDS ?= 500000
+SEED ?= 42
+BATCH_SIZE ?= 25000
 
 # List available commands.
 # The '@' prefix suppresses command echoing for cleaner output.
@@ -20,6 +25,8 @@ help:
 	@echo "  make load-b2b - Load B2B dimensions and facts and reconcile sales"
 	@echo "  make preview-changes - Simulate the change batch and roll back"
 	@echo "  make generate-changes - Commit changes after the initial warehouse load"
+	@echo "  make generate-weblogs - Generate two immutable Apache log arrivals"
+	@echo "  make load-weblogs - Resume ingestion from committed file checkpoints"
 	@echo "  make down    - Stop PostgreSQL"
 	@echo "  make status  - Display container status"
 	@echo "  make test    - Run automated tests"
@@ -66,6 +73,13 @@ preview-changes:
 # Preserve the baseline until the warehouse has captured it.
 generate-changes:
 	$(PYTHON) generators/b2b_changes.py --apply
+
+# Use a fresh directory for a new dataset. Existing arrivals are immutable.
+generate-weblogs:
+	$(PYTHON) generators/weblogs.py --records "$(RECORDS)" --seed "$(SEED)" --output "$(WEBLOG_DIR)"
+
+load-weblogs:
+	$(PYTHON) -m toptal_de.weblogs --batch-size "$(BATCH_SIZE)" "$(WEBLOG_DIR)"/*.log
 
 # Remove containers and networks while preserving database volumes.
 down:
