@@ -83,7 +83,7 @@ list for ingestion to avoid silently merging unfamiliar campaigns.
 | Security & Compliance | 367 |
 | Partner Referral | 354 |
 
-Flag unexpected acquisition sources for review. Keep source separate from
+The demo trims acquisition sources without validating them. Keep source separate from
 campaign when grouping leads.
 
 ## Dates
@@ -133,7 +133,7 @@ CUIT checksum. The workbook does not specify the key contract.
   surrogate key. Keep checksum failures diagnostic pending screener clarification.
 - Seed the B2B generator deterministically with selected plausible references.
   Reserve known unmatched and late-arriving cases. Generating every referenced
-  company would conceal broken links. Actual match counts await the B2B source.
+  company would conceal broken links.
 - Count a lead once when it has a valid conversion timestamp at or after
   creation, within the reporting cutoff, and a matching company. Retry unresolved
   references when companies arrive. Keep malformed conversions distinguishable
@@ -142,15 +142,38 @@ CUIT checksum. The workbook does not specify the key contract.
   attribution needs no end-customer email join. The workbook cannot establish
   whether customer document numbers are globally unique.
 
-For each campaign, divide distinct validated converted leads by distinct
-eligible leads. Before implementation, settle whether otherwise valid leads
-with pending or invalid conversions remain in the denominator. Report those
-counts separately so the effect is visible.
+### Implemented demo policy and results
 
-### Audit and reconciliation
+Run `uv run --locked --env-file .env python -m toptal_de.marketing` after
+the B2B load. Dates without a timezone are interpreted as UTC. The default
+cutoff is 2026-12-22 inclusive. Exact duplicate rows are counted separately.
+Only the first applicable rejection reason is recorded, in this order.
 
-Retain workbook fingerprint, sheet, row number, run ID and issue reasons in
-restricted staging or quarantine. Record corrections alongside original values.
-Assign one terminal outcome per row and track correction and issue flags
-separately. These are planned ingestion rules. This profile contains no loaded
-warehouse results.
+| Rule | Rejected rows |
+|---|---:|
+| Missing or conflicting lead identity | 65 |
+| Invalid email syntax | 39 |
+| Missing, ambiguous, invalid or future creation date | 38 |
+
+The supplied snapshot had 3,500 rows, 0 exact duplicates, 142 rejects and
+3,358 unique accepted leads across nine campaigns. Of those accepted, 121
+had audited corrections. Unknown countries remained null for 17 leads.
+Company and contact names are not required for this demo.
+
+Divide converted leads by all accepted leads per campaign. After the B2B
+change batch, 1,100 were converted, 2,209 unconverted, 49 had invalid
+conversion details and none were pending. The latter two statuses remain
+in the denominator. The demo recognizes synthetic references matching
+30 followed by nine digits. This convention is specific to the generator.
+Use the company version at conversion or the earliest observed version
+for earlier dates.
+
+A changed workbook, reporting cutoff or company/country lookup fingerprint
+triggers full revalidation. The accepted snapshot replaces current membership,
+including deleting leads absent or rejected in a later snapshot. Campaign
+keys remain stable. Only supply complete exports. Empty workbooks and
+unexpected headers abort the transaction. An unchanged replay skips loading.
+
+The local raw and staging tables hold the latest snapshot. Quarantine retains
+the original payload, workbook digest, sheet, row and run metadata. Correction
+history links to audit steps by step ID. Keep the DuckDB file private.

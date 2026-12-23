@@ -281,7 +281,32 @@ sequentially. At larger volumes, use immutable object manifests with byte
 offsets, partitioned columnar storage and coordinated parallel ingestion to
 address file scanning, deduplication and single-writer limits.
 
-### 4.12. Stop PostgreSQL
+### 4.12. Load marketing leads
+
+Run `make load-b2b` first to populate company history and country codes.
+Use the complete workbook at `data/Toptal Logs 2026 Marketing Leads.xlsx`.
+**A changed snapshot removes leads that are absent or rejected in the new export.**
+Keep the workbook and DuckDB file local.
+
+```bash
+make load-marketing
+```
+
+The loader skips an unchanged workbook unless the company history, country
+codes or reporting date change. Rerun after loading new companies to resolve
+pending references. To select a different UTC reporting date, run
+`uv run --locked --env-file .env python -m toptal_de.marketing --as-of YYYY-MM-DD`.
+The default is 2026-12-22.
+
+Exact duplicates count separately. Three rules quarantine leads with missing
+or conflicting IDs, malformed email addresses, or invalid creation dates
+(including ambiguous and future dates). Corrections are recorded by field in
+`audit.marketing_corrections`. Campaign conversion divides validated conversions
+by all accepted leads, including pending and invalid conversions in the
+denominator. See the [marketing profile](docs/marketing_data_profile.md)
+for mappings, assumptions and observed counts.
+
+### 4.13. Stop PostgreSQL
 
 ```bash
 make down
@@ -317,6 +342,7 @@ Compose publishes PostgreSQL on the local loopback interface (`127.0.0.1`).
 | `make generate-changes` | Commit one source change batch after the initial warehouse load |
 | `make generate-weblogs` | Generate two Apache combined log arrivals |
 | `make load-weblogs` | Load or resume all log files in WEBLOG_DIR |
+| `make load-marketing` | Synchronize the complete lead workbook |
 | `make down` | Stop PostgreSQL and remove the container |
 | `make status` | Display container status |
 | `make test` | Execute automated tests |
@@ -332,6 +358,7 @@ Run `make setup`, `make up` and `make init-source` before testing. The pytest su
 - Preservation of both order prices when current prices change.
 - Atomic step rollback, checkpoint persistence and retry in a temporary DuckDB file.
 - Weblog classification, quarantine lineage, cross-file duplicates, late events and batch recovery.
+- Marketing rejection rules, corrections, snapshot replay and late company matching.
 
 Source tests roll back their transactions. PostgreSQL identity sequences can
 still advance. Use a local development database.
