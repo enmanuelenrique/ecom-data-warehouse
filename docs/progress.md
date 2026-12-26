@@ -1,6 +1,8 @@
 # Project progress and decision log
 
-Handoff prepared 2026-12-21 (Madrid local date). This records what the user confirmed in the ChatGPT conversation; it is not a live inspection of the user's machine or GitLab.
+The candidate confirmed screener approval before implementation. The initial
+handoff below reflects 2026-12-21. See the dated progress log for subsequent
+decisions and the [architecture](architecture.md) for the implemented design.
 
 ## Confirmed facts
 - Task: DE|ETL|Toptal-Logs 2026, B2B e-commerce data engineering take-home assessment.
@@ -10,7 +12,7 @@ Handoff prepared 2026-12-21 (Madrid local date). This records what the user conf
 - User has ChatGPT Plus and intends to work locally using Codex in VS Code.
 - No application code is included in this archive; no implementation or test results have been verified in this conversation.
 
-## Proposed, not approved by screener
+## Original proposals at handoff
 | Decision | Status |
 |---|---|
 | PostgreSQL OLTP simulation + DuckDB persistent analytical warehouse | Proposed by candidate to screener; response unconfirmed |
@@ -44,7 +46,7 @@ After user consent, Docker hello-world can validate runtime by pulling/running a
 
 When the environment is verified and screener approval confirmed, use the implementation plan. First ask Codex to read the docs, summarize understanding, inspect repository/environment, and propose the next smallest task. No application changes until permitted.
 
-## Open items / blockers
+## Open items at handoff
 - [x] Candidate confirmed screener approval of the proposed architecture.
 - [ ] Exact assignment receipt, deadline and final interview date/time.
 - [ ] TopTracker installed/started and actual remaining hours.
@@ -54,7 +56,7 @@ When the environment is verified and screener approval confirmed, use the implem
 - [ ] Docker Desktop WSL integration, Docker/Compose runtime, uv/Python 3.12, Make and Git versions verified?
 - [ ] Confirm country correlation, revenue definition, conversion logic and active/status assumptions once data is inspected.
 
-## Progress log template (append after each milestone)
+## Progress log
 | Date | Milestone / change | Tests or verification | Actual tracked time / remaining | Decisions, issues and next action |
 |---|---|---|---|---|
 | 2026-12-21 | ChatGPT project planning and local Codex handoff | No implementation tests | Unknown; candidate to record | Email sent; waiting on alignment, setup inspection and workbook |
@@ -88,4 +90,4 @@ When the environment is verified and screener approval confirmed, use the implem
 | 2026-12-23 | C4 added three synthetic marketing tests, README instructions and make load-marketing. | `make load-marketing` skipped the unchanged snapshot. `make test` passed 18 tests in 1.62s. | Unknown | Next implement six SQL reports. |
 | 2026-12-26 | D1–D3 implemented six SQL reports and local CSV exports. | Ran `make reports REPORT=3 AS_OF=2026-12-22` and `make reports`. Verified totals and rankings. Dec 26 UTC cutoff yielded USD 243,441,909.78 rolling sales and 195 inactive buyers. PostgreSQL was stopped. After `make up`, `make test` passed 19. | Unknown | Final verification, documentation, tracker reports and submission pending. |
 
-Update this document as facts change. Communicate significant changes or blockers to screener through the candidate. Keep proposals separate from confirmed decisions; never mark an item done without evidence. Do not store credentials here.
+| 2026-12-26 | E reviewed deliverables and added the diagram, scaling notes, first run and demo guide. | Tested git archive of 813ee1c in isolated Compose with the local workbook. Ran setup, up, both initializers, B2B generation, load, marketing, change generation, simulated failure after companies, recovery, replay, marketing refresh, log generation, load, replay and reports. Final make test passed 19. Six exports contained 5, 10, 12, 1,782, 9 and 195 rows respectively. Lockfile unchanged. Temporary resources removed. | Manual TopTracker | Candidate to record video, provide tracker reports and submit before the applicable cutoff. |

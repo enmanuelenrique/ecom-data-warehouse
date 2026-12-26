@@ -2,16 +2,47 @@
 
 ## 1. Project Overview
 
-This project provides the local infrastructure for a B2B e-commerce data warehouse.
-The ETL pipeline will integrate three sources:
+This local B2B e-commerce pipeline combines three sources in DuckDB.
 
 - A PostgreSQL database containing B2B business entities and transactions.
 - Web server logs in Apache combined format.
 - A marketing lead spreadsheet.
 
-The pipeline will load DuckDB for business reporting, historical analysis and
-data-quality monitoring. Planned capabilities include incremental processing,
-replay without duplicates, failure recovery and source-to-target reconciliation.
+The [architecture and data model](docs/architecture.md) explain incremental
+loads, company history, reconciliation and recovery. Six SQL reports export
+to local CSV files.
+
+### First run
+
+Follow sections 3 and 4.1 to install prerequisites and configure a local password.
+Create the `data/` directory with `mkdir -p data` and place the complete
+workbook supplied for the assessment at `data/Toptal Logs 2026 Marketing Leads.xlsx`.
+The private workbook is excluded from Git. Run these commands in order.
+
+```bash
+make setup && make up && make init-source && make init-warehouse
+make test
+make generate-b2b && make load-b2b
+make generate-weblogs && make load-weblogs
+make load-marketing && make reports
+```
+
+### Short demo
+
+1. Show the architecture diagram and explain why PostgreSQL handles transactions
+   while DuckDB runs local analytics.
+2. On a fresh initial load, run `make generate-changes` once. An existing
+   change batch is skipped. Run `make load-b2b FAIL_AFTER=companies` to
+   deliberately stop after the company commit. See section 4.10.
+3. Run `make load-b2b` twice. Show recovery, then zero business writes on
+   replay. Compare eligible units and both monetary totals across runs.
+   Run `make load-marketing` to refresh company matches.
+4. Show the first weblog load counts and rerun `make load-weblogs`. The
+   500,000 input lines reconcile to 482,500 events, 10,000 duplicates and
+   7,500 rejects. Completed files should report zero new rows.
+5. Run `make reports REPORT=3` and show `data/reports/03_monthly_gross_sales.csv`.
+   Explain why missing months appear as zero and cancelled orders are excluded.
+   Close with the single-writer limitation. Keep credentials and lead data off screen.
 
 ## 2. Technology Stack
 

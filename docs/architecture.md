@@ -1,6 +1,84 @@
-# Proposed architecture (pending screener alignment)
+# Implemented architecture
 
-This is the design discussed in ChatGPT, not a fully implemented or approved design. Prioritize the official requirements over this document and confirm assumptions during source profiling. No application code exists in this handoff.
+Make invokes Python commands sequentially. PostgreSQL models the operational
+source. DuckDB keeps analytical tables and recovery state in one local file,
+so a batch can commit its results and checkpoint together.
+
+```mermaid
+flowchart LR
+    G[B2B generator] --> P[(PostgreSQL)]
+    P --> B[Incremental extraction]
+    L[Generated Apache logs] --> W[Batch parser]
+    X[Private workbook] --> M[Snapshot reader]
+    subgraph DuckDB
+        R[Raw and staging] --> V[Validation and SQL transforms]
+        V --> D[Dimensions and facts]
+        V --> Q[Quarantine]
+        V --> A[Audit and checkpoints]
+    end
+    B --> R
+    W --> R
+    M --> R
+    D --> S[Six SQL reports] --> C[Local CSV files]
+```
+
+## Data model and recovery
+
+Load B2B first. Both other loaders depend on its company history and country
+codes. See [warehouse DDL](../sql/warehouse/) for keys and types.
+
+| Input | Warehouse grain and business rules | Replay boundary |
+|---|---|---|
+| PostgreSQL | One company version per validity interval. Customer, product and supplier dimensions retain current values. One order header per order and one sales row per line with both captured prices. | Each entity uses an update timestamp and five-minute overlap. Merges absorb previously committed rows. |
+| Weblogs | One web activity row per distinct request line. Anonymous activity is retained. | Immutable file and committed batch position. A full-line hash detects repeats across files but can collapse identical genuine requests. |
+| Marketing | One accepted lead per ID, linked to campaign and, when matched, company. | A complete snapshot replaces prior membership. Workbook, reference data and reporting date determine whether to reprocess. |
+
+Company versions include their start and exclude their end. A null end marks
+the current version. Orders before the first observation use the earliest
+known version. Changes between extracts cannot be reconstructed from current
+source rows alone. Writers must maintain update timestamps. Backdated changes
+outside the overlap require a deliberate backfill.
+
+Confirmed, shipped and delivered orders contribute quantity times captured
+selling price to gross sales and quantity times supplier price to supplier
+revenue. The loader compares eligible line counts, units and both amounts
+against PostgreSQL after entity commits. A mismatch needs investigation
+because earlier commits persist. Report 2 selects the country with the most
+authenticated requests before matching shipping country, avoiding a join
+that would multiply sales by request count.
+
+Audit tables track runs, steps and checkpoints. Quarantine preserves rejected
+inputs and reasons. See the [marketing profile](marketing_data_profile.md)
+for validation and corrections. Rerunning after interruption retries
+uncommitted work. A hard kill can leave a stale running status. Inspect the
+last committed checkpoint before retrying. Unknown log users require manual
+review. The [demo](../README.md#short-demo) covers a controlled failure.
+
+## Scaling and additional budget
+
+The local design favors simple recovery and a single writer. Reading 5,000
+source rows or 25,000 log lines at a time bounds input buffers. Full sales
+reconciliation still scans growing history. Measure extraction and scan
+times first, then reconcile changed orders per run with periodic full checks.
+
+At tens to hundreds of millions of requests daily, Python parsing, hash
+lookups and local disk throughput are likely bottlenecks. Partition immutable
+files by arrival date and process independent files in parallel into Parquet.
+Track completed files in a manifest, preserve event time for late arrivals
+and deduplicate across partitions before publishing. Move merges to a shared
+analytical engine when one writer cannot keep up. Benchmark replay and late
+events before increasing concurrency.
+
+With more budget, prioritize hard-stop recovery tests and automated retries
+for unresolved references. Use source change capture if every intermediate
+company version or physical deletion must be observed.
+
+---
+
+# Historical proposal
+
+The following sections preserve the initial design for comparison. The
+implementation summary above and the README describe current behavior.
 
 ## Stack and rationale
 
