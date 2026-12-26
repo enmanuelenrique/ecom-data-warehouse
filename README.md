@@ -306,7 +306,34 @@ by all accepted leads, including pending and invalid conversions in the
 denominator. See the [marketing profile](docs/marketing_data_profile.md)
 for mappings, assumptions and observed counts.
 
-### 4.13. Stop PostgreSQL
+### 4.13. Export analytical reports
+
+After loading all three sources, run these from the repository root.
+
+```bash
+make reports
+make reports REPORT=3 AS_OF=2026-12-22
+```
+
+The [runner](src/toptal_de/reports.py) previews up to five rows per query and
+overwrites the selected UTF-8 CSVs under the ignored `data/reports/` directory.
+Omit REPORT for all six. AS_OF defaults to today's UTC date and only sets the
+inclusive end of the order windows in reports 3 and 6. All reports use the
+latest loaded statuses. Changing AS_OF cannot reconstruct earlier statuses.
+
+The [SQL queries](sql/reports/) count confirmed, shipped and delivered orders
+as eligible. Amounts are in USD.
+
+| REPORT | Definition |
+|---|---|
+| 1 | Rank devices by authenticated requests, including bots and unknown devices. Distinct users can appear in multiple categories. |
+| 2 | Select the country with most authenticated requests, breaking ties by country code. Rank eligible sales shipped there by units, breaking ties by product ID. The geographic match does not attribute purchases to individual sessions. |
+| 3 | Sum quantity times captured selling price for 11 prior calendar months and the current partial month. Empty months show zero. |
+| 4 | Group quantity times captured supplier price by order month and supplier across all loaded history. |
+| 5 | Divide validated conversions by all accepted leads in each campaign using the marketing snapshot cutoff. |
+| 6 | List currently active companies with no eligible orders in the 90 calendar days ending on AS_OF. Include never-ordered companies and check all historical versions by company ID. |
+
+### 4.14. Stop PostgreSQL
 
 ```bash
 make down
@@ -343,6 +370,7 @@ Compose publishes PostgreSQL on the local loopback interface (`127.0.0.1`).
 | `make generate-weblogs` | Generate two Apache combined log arrivals |
 | `make load-weblogs` | Load or resume all log files in WEBLOG_DIR |
 | `make load-marketing` | Synchronize the complete lead workbook |
+| `make reports` | Preview and export analytical reports |
 | `make down` | Stop PostgreSQL and remove the container |
 | `make status` | Display container status |
 | `make test` | Execute automated tests |

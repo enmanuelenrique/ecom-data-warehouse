@@ -5,7 +5,7 @@
 # Always execute them, even if a file or directory with the same name exists.
 .PHONY: help setup up init-source init-warehouse down status test
 .PHONY: generate-b2b preview-changes generate-changes load-b2b
-.PHONY: generate-weblogs load-weblogs load-marketing
+.PHONY: generate-weblogs load-weblogs load-marketing reports
 
 PYTHON := uv run --locked --env-file .env python
 WEBLOG_DIR ?= data/weblogs
@@ -28,6 +28,7 @@ help:
 	@echo "  make generate-weblogs - Generate two immutable Apache log arrivals"
 	@echo "  make load-weblogs - Resume ingestion from committed file checkpoints"
 	@echo "  make load-marketing - Synchronize the complete lead workbook"
+	@echo "  make reports - Export all reports or select REPORT=1..6 and AS_OF=YYYY-MM-DD"
 	@echo "  make down    - Stop PostgreSQL"
 	@echo "  make status  - Display container status"
 	@echo "  make test    - Run automated tests"
@@ -85,6 +86,9 @@ load-weblogs:
 # The workbook is a complete snapshot. Load company history first.
 load-marketing:
 	$(PYTHON) -m toptal_de.marketing
+
+reports:
+	$(PYTHON) -m toptal_de.reports $${REPORT:+--report "$$REPORT"} $${AS_OF:+--as-of "$$AS_OF"}
 
 # Remove containers and networks while preserving database volumes.
 down:
